@@ -7,7 +7,7 @@
    (HTTPS or localhost) — on a plain-HTTP LAN address this registers as a no-op,
    which is fine; the manifest still makes the app installable where supported. */
 
-const CACHE = "mykitchen-static-v34";  // v34: 0.42.1 drawn version tree
+const CACHE = "mykitchen-static-v35";  // v35: 0.43.0 worth picking up
 const ASSETS = [
   "css/app.css",
   "fonts/figtree-var.woff2",

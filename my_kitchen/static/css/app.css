@@ -2269,3 +2269,32 @@ body.is-selecting--active [data-retired] { opacity: 0.4; }
 .nav-help:hover { color: var(--text); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ===================================== worth picking up (0.43.0) ======= */
+/* The stock page's one quiet line, under the lead. */
+.shop-nudge { margin: calc(-1 * var(--space-3)) 0 var(--space-4); font-size: var(--fs-small); }
+.shop-nudge a { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-1); font-weight: 700; }
+.shop-nudge .icon { width: 1.05em; height: 1.05em; }
+
+.shop-tools { display: flex; justify-content: flex-end; margin: calc(-1 * var(--space-2)) 0 var(--space-3); }
+.shop-tools[hidden], .shop-empty[hidden] { display: none; }
+.shop-empty { color: var(--text-muted); }
+.shop-list { list-style: none; margin: 0; padding: 0 var(--space-2) var(--space-2); display: flex; flex-direction: column; gap: var(--space-1); }
+.shop-item { display: flex; align-items: center; gap: var(--space-2); min-height: 52px;
+  padding: var(--space-1) 3px var(--space-1) var(--space-3); background: var(--surface-2); border-radius: var(--petal-sm); }
+.shop-item-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.shop-item-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shop-item-why { color: var(--text-muted); font-size: 0.78rem; line-height: 1.3; }
+.shop-item .shop-got { flex: none; background: var(--surface); }
+.shop-item .shop-got .icon { color: var(--group); }
+.shop-dismiss { flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; min-height: 0; padding: 0; border: 0; border-radius: var(--radius-pill);
+  background: none; color: var(--text-muted); cursor: pointer; }
+.shop-dismiss:hover { background: var(--surface); color: var(--text); filter: none; }
+.shop-dismiss .icon { width: 1.1em; height: 1.1em; }
+
+/* "Used anything up?": the recipe's staples, in a row of their own. */
+.sheet-staples { margin-top: var(--space-4); }
+.sheet-staples[hidden] { display: none; }
+.sheet-staples-head { margin: 0; color: var(--text-muted); font-family: inherit; font-size: var(--fs-small); font-weight: 700; }
+.sheet-staples-note { margin: 2px 0 var(--space-2); color: var(--text-muted); font-size: 0.78rem; }

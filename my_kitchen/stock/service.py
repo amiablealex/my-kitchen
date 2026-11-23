@@ -12,6 +12,7 @@ from ..models import Category, Ingredient
 from ..resolver import build_index, resolve_with_index
 from ..resolver.aliases import ALIASES
 from ..resolver.db import load_catalogue
+from .history import record, usual_ids
 
 
 def in_stock_groups():
@@ -35,7 +36,8 @@ def search_catalogue(query, limit=25):
     Unlike a pure "addable" search, this includes in-stock and staple matches, so
     the stock page can label each (add / already in stock / staple) and never
     dead-ends — searching a staple shows it as a staple instead of appearing
-    absent. Blank query returns nothing. Alphabetical, capped at `limit`.
+    absent. Blank query returns nothing. Capped at `limit`; things you
+    usually have in come first (0.43.0), then alphabetical.
     """
     q = (query or "").strip()
     if not q:
@@ -43,16 +45,18 @@ def search_catalogue(query, limit=25):
     # Escape LIKE wildcards so "100%" / "a_b" match literally.
     esc = q.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     pattern = f"%{esc}%"
-    return (
+    hits = (
         Ingredient.query
         .filter(
             Ingredient.is_active.is_(True),
             db.func.lower(Ingredient.name).like(pattern, escape="\\"),
         )
         .order_by(db.func.lower(Ingredient.name))
-        .limit(limit)
         .all()
     )
+    usual = usual_ids()
+    hits = sorted(hits, key=lambda i: i.id not in usual)   # stable: names stay in order
+    return hits[:limit]
 
 
 # --- Quick-add from a list (Phase 32) -----------------------------------------
@@ -162,9 +166,10 @@ def sheet_catalogue():
              "in_stock": bool(i.in_stock), "staple": bool(i.is_staple)} for i in rows]
 
 
-def set_stock(ids, in_stock):
+def set_stock(ids, in_stock, source=None):
     """Set in_stock on the given active, non-staple ingredients. Returns the ids
-    that actually changed, so Undo flips exactly those back."""
+    that actually changed, so Undo flips exactly those back. Each change goes
+    into the stock history (0.43.0)."""
     if not ids:
         return []
     rows = Ingredient.query.filter(
@@ -173,5 +178,6 @@ def set_stock(ids, in_stock):
     ).all()
     for r in rows:
         r.in_stock = in_stock
+        record(r.id, "in" if in_stock else "out", source)
     db.session.commit()
     return [r.id for r in rows]

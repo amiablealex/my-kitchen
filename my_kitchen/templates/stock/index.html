@@ -5,6 +5,10 @@
 {% block content %}
   <h1>Stock</h1>
   <p class="lead">What you've got in. Tap an item to add a note; × when you've run out.</p>
+  {# 0.43.0: one quiet line, only when there's something to say. #}
+  {% if shop_count %}
+    <p class="shop-nudge"><a href="{{ url_for('stock.shopping') }}">{{ shop_count }} thing{{ '' if shop_count == 1 else 's' }} worth picking up{{ icon('arrow_forward') }}</a></p>
+  {% endif %}
 
   {% include "stock/_editor.html" %}
   {% include "stock/_sheet.html" %}

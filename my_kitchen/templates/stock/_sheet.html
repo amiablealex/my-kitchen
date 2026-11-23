@@ -4,7 +4,9 @@
    - "in" (a pasted list, a receipt): every line read, as rows grouped Add to
      stock / Needs a hand / Already have / Skipped. Tap a line to change what
      it is; it re-files itself. Add rows have a tick box.
-   - "out" (recipe page, "Used anything up?"): pills, none picked.
+   - "out" (recipe page, "Used anything up?"): pills, none picked. Since
+     0.43.0 the recipe's staples get their own row underneath: marking one
+     only adds it to "Worth picking up".
    The caller passes `sheet_catalogue` ([{id, name, section, in_stock,
    staple}]) and `categories` when lines can be changed; the recipe page's
    used-up sheet passes neither. #}
@@ -17,6 +19,11 @@
   <div class="sheet-body">
     <p class="sheet-note" data-note hidden></p>
     <div class="options options--chips stock-sheet-picks" data-picks></div>
+    <div class="sheet-staples" data-staples hidden>
+      <h3 class="sheet-staples-head">Staples · used the last of any?</h3>
+      <p class="sheet-staples-note">They stay staples. This just adds them to Worth picking up.</p>
+      <div class="options options--chips stock-sheet-picks" data-staple-picks></div>
+    </div>
     <div class="sheet-lines" data-lines></div>
   </div>
   <p class="sheet-left" data-left hidden></p>

@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db
 from ..models import (
-    Category, Ingredient, Equipment, DietaryTag, RecipeIngredient, User,
+    Category, Ingredient, Equipment, DietaryTag, RecipeIngredient, StockEvent, User,
     SECTION_CHOICES, SECTION_KEYS, TAG_TYPE_CHOICES, TAG_TYPE_KEYS, TAG_TYPE_HINTS,
 )
 
@@ -333,6 +333,8 @@ def ingredient_delete(ingredient_id):
     _unlink_everywhere(ing.id)
     Ingredient.query.filter(Ingredient.parent_id == ing.id).update(   # its kinds stand alone
         {Ingredient.parent_id: None}, synchronize_session=False)
+    StockEvent.query.filter(StockEvent.ingredient_id == ing.id).delete(   # 0.43.0
+        synchronize_session=False)
     db.session.delete(ing)
     db.session.commit()
     after = (f" {_recipes_phrase(n)} used it; those lines are now unlinked, and "
@@ -381,6 +383,9 @@ def ingredient_merge(ingredient_id):
         if k.id != target.id:
             k.parent = target if target.parent_id is None else None
     target.in_stock = target.in_stock or (src.in_stock and src.is_active)
+    # 0.43.0: the duplicate's stock history becomes the kept one's.
+    StockEvent.query.filter(StockEvent.ingredient_id == src.id).update(
+        {StockEvent.ingredient_id: target.id}, synchronize_session=False)
     if not target.note and src.note:
         target.note = src.note
     src_name = src.name

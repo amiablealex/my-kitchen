@@ -34,6 +34,7 @@ from ..usage.service import (
     generation_blocked_reason, import_blocked_reason, question_blocked_reason, limits_today,
 )
 from .suggestions import suggest_recipes
+from ..stock.history import flagged_staple_ids
 from ..stock.service import search_catalogue
 from ..stock.routes import _image_mime
 # Reuse the manage blueprint's ingredient-creation validation rather than
@@ -599,17 +600,26 @@ def recipe(recipe_id):
     # "Used anything up?" (Phase 32): the recipe's linked ingredients that are
     # in stock right now — staples are assumed, so never offered. Deduped,
     # recipe order. Empty -> the line isn't shown.
-    used_up_items, seen = [], set()
+    # 0.43.0: the recipe's staples too, in their own row. Marking one only
+    # puts it on "Worth picking up"; it stays a staple. Ones already marked
+    # aren't offered again.
+    used_up_items, used_up_staples, seen = [], [], set()
     for line in recipe.ingredients:
         for ing in (line.ingredient, line.alt_ingredient):   # 0.38.0: either half of an "or"
-            if (ing is None or ing.id in seen or ing.is_staple
-                    or not (ing.in_stock and ing.is_active)):
+            if ing is None or ing.id in seen or not ing.is_active:
                 continue
             seen.add(ing.id)
-            used_up_items.append({"id": ing.id, "name": ing.name, "section": ing.category.section})
+            item = {"id": ing.id, "name": ing.name, "section": ing.category.section}
+            if ing.is_staple:
+                used_up_staples.append(item)
+            elif ing.in_stock:
+                used_up_items.append(item)
+    if used_up_staples:
+        flagged = flagged_staple_ids([s["id"] for s in used_up_staples])
+        used_up_staples = [s for s in used_up_staples if s["id"] not in flagged]
     return render_template(
         "wizard/recipe.html", recipe=recipe, favourited=favourited,
-        used_up_items=used_up_items,
+        used_up_items=used_up_items, used_up_staples=used_up_staples,
         allergy_caveat=bool(allergies),
         link_catalogue=link_catalogue, categories=categories,
         meal_type_names=MEAL_TYPE_NAMES,

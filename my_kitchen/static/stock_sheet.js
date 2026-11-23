@@ -11,7 +11,9 @@
 //   searches the catalogue (or adds a new ingredient, or skips the line), and
 //   the line re-files itself by what it is now. You never pick a group.
 //
-// mode "out" — "Used anything up?" on a recipe: pills, none picked.
+// mode "out" — "Used anything up?" on a recipe: pills, none picked. The
+//   recipe's staples (0.43.0) get a second row; the server marks those used
+//   up for "Worth picking up" rather than out of stock.
 //
 // Confirm posts {ids, in_stock} to stock.bulk and hands the changed ids to
 // onDone, so the caller can offer Undo. URLs come from data-* (url_for).
@@ -22,6 +24,8 @@
   var titleEl = dlg.querySelector("[data-title]");
   var noteEl = dlg.querySelector("[data-note]");
   var picks = dlg.querySelector("[data-picks]");
+  var staplesBox = dlg.querySelector("[data-staples]");
+  var staplePicks = dlg.querySelector("[data-staple-picks]");
   var linesEl = dlg.querySelector("[data-lines]");
   var leftEl = dlg.querySelector("[data-left]");
   var goBtn = dlg.querySelector("[data-go]");
@@ -45,16 +49,17 @@
   function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
 
   // ---- mode "out": pills ----------------------------------------------------
-  function addPill(item) {
+  function addPill(item, box) {
     var label = el("label", "option sec-pick--" + (item.section || "other"));
     var input = el("input");
     input.type = "checkbox";
     input.value = item.id;
     label.appendChild(input);
     label.appendChild(el("span", null, item.name));
-    picks.appendChild(label);
+    (box || picks).appendChild(label);
   }
   picks.addEventListener("change", refresh);
+  staplePicks.addEventListener("change", refresh);
 
   // ---- mode "in": lines --------------------------------------------------------
   var GROUPS = [
@@ -234,7 +239,9 @@
   // ---- footer ----------------------------------------------------------------------
   function selectedIds() {
     if (state.mode === "out") {
-      return Array.prototype.map.call(picks.querySelectorAll("input:checked"), function (i) { return +i.value; });
+      return Array.prototype.map.call(
+        dlg.querySelectorAll("[data-picks] input:checked, [data-staple-picks] input:checked"),
+        function (i) { return +i.value; });
     }
     var ids = [];
     state.lines.forEach(function (l) {
@@ -267,11 +274,19 @@
     if (!state) return;
     var ids = selectedIds();
     var mode = state.mode, onDone = state.onDone;
+    var body = { ids: ids, in_stock: mode === "in", source: mode === "out" ? "recipe" : state.source };
+    if (mode === "in") {
+      // 0.43.0: staples the list matched were just bought, so any used-up
+      // flag on them clears.
+      body.staples_bought = state.lines
+        .filter(function (l) { return l.staple && l.status === "have" && l.id; })
+        .map(function (l) { return l.id; });
+    }
     goBtn.disabled = true;
     fetch(dlg.dataset.bulkUrl, {
       method: "POST",
       headers: { "X-CSRFToken": csrfToken(), "Content-Type": "application/json" },
-      body: JSON.stringify({ ids: ids, in_stock: mode === "in" }),
+      body: JSON.stringify(body),
     })
       .then(function (r) { if (!r.ok) throw new Error("bulk failed"); return r.json(); })
       .then(function (d) { close(); if (onDone) onDone(d.changed || []); })
@@ -281,15 +296,20 @@
   window.mkStockSheet = {
     // in:  { mode: "in", title, lines: [{text, status, id, name, section, staple, guess, category_id}],
     //        source: "receipt" | "list", onDone(changedIds) }
-    // out: { mode: "out", title, note, items: [{id, name, section}], onDone(changedIds) }
+    // out: { mode: "out", title, note, items: [{id, name, section}], staples: [...same], onDone(changedIds) }
     open: function (opts) {
-      state = { mode: opts.mode || "in", onDone: opts.onDone, open: null, moved: null };
+      state = { mode: opts.mode || "in", onDone: opts.onDone, open: null, moved: null,
+                source: opts.source === "receipt" ? "receipt" : "list" };
       titleEl.textContent = opts.title || "";
       picks.innerHTML = "";
+      staplePicks.innerHTML = "";
+      staplesBox.hidden = true;
       linesEl.innerHTML = "";
       if (state.mode === "out") {
         noteEl.textContent = opts.note || "";
-        (opts.items || []).forEach(addPill);
+        (opts.items || []).forEach(function (it) { addPill(it); });
+        (opts.staples || []).forEach(function (it) { addPill(it, staplePicks); });
+        staplesBox.hidden = !(opts.staples && opts.staples.length);
         refresh();
       } else {
         state.lines = (opts.lines || []).map(function (l) { return Object.assign({ checked: true }, l); });
@@ -308,7 +328,7 @@
     return fetch(dlg.dataset.bulkUrl, {
       method: "POST",
       headers: { "X-CSRFToken": csrfToken(), "Content-Type": "application/json" },
-      body: JSON.stringify({ ids: ids, in_stock: !wasInStock }),
+      body: JSON.stringify({ ids: ids, in_stock: !wasInStock, source: "undo" }),
     }).then(function (r) { if (!r.ok) throw new Error("undo failed"); return r.json(); });
   };
 })();

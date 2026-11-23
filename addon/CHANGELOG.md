@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.43.0
+- **Worth picking up.** A new page, linked from Stock by one quiet line
+  ("4 things worth picking up") when there's something on it. It lists what
+  you're out of that you'd probably want on your shopping list: anything that
+  ran out in the last three weeks, things you usually have in, and things you
+  often cook around. Each says why it's there. It's worked out from your own
+  history and recipes, with no AI involved.
+- *Got it* puts an item back in stock. × hides it until it next runs out.
+  Both can be undone. *Copy as text* copies the list, one item per line, to
+  paste into whatever you shop from.
+- **Staples in "Used anything up?"** After cooking, the recipe's staples get
+  a row of their own. Marking one only adds it to Worth picking up: it stays
+  a staple and recipes still treat it as in. Scanning a receipt or pasting a
+  list that includes it clears it again.
+- Stock now keeps a simple history of what goes in and out, starting from
+  this version. Undoing a change straight away leaves no trace. "Things you
+  usually have in" needs a few weeks of that history before it shows much;
+  until then, recipes you've chosen fill the gap.
+- Stock search lists things you usually have in first.
+
 ## 0.42.1
 - **A calmer, drawn version trail.** A straight line of versions is always
   one row, whichever version you're on. A branch only appears once a version

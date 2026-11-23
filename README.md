@@ -23,6 +23,9 @@ Gemini). Runs happily on a Raspberry Pi on the local network.
 - **Stock, not inventory.** A plain in/out toggle for what you've got, grouped
   and colour-coded by section, with quick notes ("needs using"). No quantities,
   no decrementing, no alerts — a list you'll actually keep up to date.
+- **Worth picking up.** What you've run out of that you usually have in, or
+  cook around, ready to copy into your own shopping list. Worked out from stock
+  history and the recipes you've chosen, not by the AI.
 - **What's cookable right now.** Surfaces the saved recipes you can make *right
   now* from what's in stock, before offering to generate anything.
 - **Real ingredient catalogue.** Every recipe line links to a structured

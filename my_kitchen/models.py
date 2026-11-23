@@ -650,3 +650,28 @@ class AiCall(db.Model):
     created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
 
     created_by = db.relationship("User")
+
+
+class StockEvent(db.Model):
+    """One change to an ingredient's stock, kept so the app can tell what
+    you usually have in and what's just run out (0.43.0, "Worth picking up").
+
+    Stock itself stays a yes/no on the ingredient; this is only its history,
+    recorded from 0.43.0 on (nothing earlier can be recovered). Kinds:
+      in / out    a non-staple marked in or out of stock
+      used        a staple's last bit used up (the staple stays a staple)
+      cleared     that flag cleared: bought, or "Got it"
+      dismissed   "Not this time" on the suggestions page
+    Written only through stock.history.record, which folds a quick Undo back
+    into nothing instead of logging both halves.
+    """
+    __tablename__ = "stock_events"
+    id = db.Column(db.Integer, primary_key=True)
+    ingredient_id = db.Column(db.Integer, db.ForeignKey("ingredients.id"), nullable=False)
+    kind = db.Column(db.String, nullable=False)
+    # Where it came from: stock, list, receipt, recipe, shopping, undo.
+    source = db.Column(db.String, nullable=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+
+    __table_args__ = (db.Index("ix_stock_events_ingredient_created", "ingredient_id", "created_at"),)

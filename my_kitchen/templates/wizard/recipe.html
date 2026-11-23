@@ -377,9 +377,11 @@
       {% endfor %}
     </ol>
     {# Phase 32: one quiet line where you are when you've finished cooking. #}
-    {% if used_up_items %}
+    {# 0.43.0: the recipe's staples ride along in their own row of the sheet. #}
+    {% if used_up_items or used_up_staples %}
       <p class="used-up"><button type="button" class="text-btn" id="used-up-open">Finished? Mark anything you've used up.</button></p>
       <script type="application/json" id="used-up-items">{{ used_up_items | tojson }}</script>
+      <script type="application/json" id="used-up-staples">{{ used_up_staples | tojson }}</script>
     {% endif %}
   </section>
 
@@ -483,7 +485,7 @@
 
   <p class="cook-else"><a class="btn btn--ghost" href="{{ url_for('wizard.start') }}">{{ icon('cooking') }} Cook something else</a></p>
 
-  {% if used_up_items %}{% include "stock/_sheet.html" %}{% endif %}
+  {% if used_up_items or used_up_staples %}{% include "stock/_sheet.html" %}{% endif %}
 
   {% if can_refine %}
     {# Shown before every refine (including "rewrite the method for N"), so a
@@ -539,7 +541,7 @@
   {% if fam.size > 1 or can_refine %}<script src="{{ url_for('static', filename='version_trail.js') }}"></script>{% endif %}
   <script src="{{ url_for('static', filename='servings.js') }}"></script>
   <script src="{{ url_for('static', filename='notes.js') }}"></script>
-  {% if used_up_items %}
+  {% if used_up_items or used_up_staples %}
     <script src="{{ url_for('static', filename='toast.js') }}"></script>
     <script src="{{ url_for('static', filename='stock_sheet.js') }}"></script>
     <script src="{{ url_for('static', filename='used_up.js') }}"></script>

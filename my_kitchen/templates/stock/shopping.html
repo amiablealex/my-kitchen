@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Worth picking up — My Kitchen{% endblock %}
+{% block page_title %}Worth picking up{% endblock %}
+{% block content %}
+  <h1>Worth picking up</h1>
+  {# 0.43.0. Worked out from stock history and the recipes you've chosen —
+     no AI. A nudge for your own shopping list, not a list in the app. #}
+  <p class="lead">Things you've run out of that you usually have in. <em>Got it</em> puts one back in stock; × hides it until it next runs out.</p>
+
+  {% if groups %}
+    <div class="shop-tools">
+      <button type="button" class="btn btn--sm btn--secondary" id="shop-copy">Copy as text</button>
+    </div>
+  {% endif %}
+
+  <div id="shop-list">
+    {% for cat, items in groups %}
+      <section class="stock-group stock-group--{{ cat.section }} shop-group">
+        <header class="stock-group-head">
+          <h2 class="stock-group-name">{{ cat.name }}</h2>
+          <span class="stock-group-count">{{ items|length }}</span>
+        </header>
+        <ul class="shop-list">
+          {% for s in items %}
+            <li class="shop-item" data-name="{{ s.ingredient.name }}">
+              <span class="shop-item-text">
+                <span class="shop-item-name">{{ s.ingredient.name }}</span>
+                <span class="shop-item-why">{{ s.reason }}</span>
+              </span>
+              <button type="button" class="btn btn--sm btn--secondary shop-got"
+                      data-url="{{ url_for('stock.shopping_got', ingredient_id=s.ingredient.id) }}"
+                      data-done="{{ s.ingredient.name }} {{ 'cleared' if s.staple else 'back in stock' }}">{{ icon('check') }}<span>Got it</span></button>
+              <button type="button" class="shop-dismiss" title="Not this time"
+                      aria-label="Not this time: hide {{ s.ingredient.name }}"
+                      data-url="{{ url_for('stock.shopping_dismiss', ingredient_id=s.ingredient.id) }}"
+                      data-done="{{ s.ingredient.name }} hidden for now">{{ icon('close') }}</button>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endfor %}
+  </div>
+
+  <p class="shop-empty"{% if groups %} hidden{% endif %}><em>Nothing to nudge you about. When you run out of something you usually have in, it'll show up here.</em></p>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='toast.js') }}"></script>
+  <script src="{{ url_for('static', filename='shopping.js') }}"></script>
+{% endblock %}

@@ -1,7 +1,7 @@
 from urllib.parse import urlparse
 
 from flask import (Blueprint, abort, current_app, flash, jsonify, render_template,
-                   request)
+                   request, url_for)
 from flask_login import current_user
 
 from ..extensions import db
@@ -9,6 +9,7 @@ from ..models import Category, Ingredient
 from ..llm import receipt as receipt_reader
 from ..llm.providers import provider_is_cloud, provider_reads_images
 from ..usage.service import read_blocked_reason
+from . import history
 from .service import (
     classify, in_stock_groups, parse_list, search_catalogue, set_stock, sheet_catalogue,
 )
@@ -39,6 +40,7 @@ def index():
         sheet_catalogue=sheet_catalogue(),
         receipt_enabled=receipt_enabled(),
         cloud_ai=provider_is_cloud(current_app.config),
+        shop_count=len(history.suggestions()),
     )
 
 
@@ -51,24 +53,25 @@ def search():
     )
 
 
-@stock_bp.route("/<int:ingredient_id>/add", methods=["POST"])
-def add(ingredient_id):
+def _set_one(ingredient_id, in_stock):
     ing = db.session.get(Ingredient, ingredient_id)
     if ing is None:
         abort(404)
-    ing.in_stock = True
+    if bool(ing.in_stock) != in_stock and not ing.is_staple:
+        history.record(ing.id, "in" if in_stock else "out", "stock")
+    ing.in_stock = in_stock
     db.session.commit()
     return jsonify(id=ing.id, in_stock=ing.in_stock)
+
+
+@stock_bp.route("/<int:ingredient_id>/add", methods=["POST"])
+def add(ingredient_id):
+    return _set_one(ingredient_id, True)
 
 
 @stock_bp.route("/<int:ingredient_id>/remove", methods=["POST"])
 def remove(ingredient_id):
-    ing = db.session.get(Ingredient, ingredient_id)
-    if ing is None:
-        abort(404)
-    ing.in_stock = False
-    db.session.commit()
-    return jsonify(id=ing.id, in_stock=ing.in_stock)
+    return _set_one(ingredient_id, False)
 
 
 @stock_bp.route("/<int:ingredient_id>/note", methods=["POST"])
@@ -112,6 +115,9 @@ def create():
         in_stock=stock_it and not is_staple,
     )
     db.session.add(ing)
+    if ing.in_stock:
+        db.session.flush()
+        history.record(ing.id, "in", "stock")
     db.session.commit()
     if is_staple and stock_it:
         flash(
@@ -181,15 +187,84 @@ def receipt():
     return jsonify(ok=True, **classify(res["lines"]))
 
 
+_SOURCES = {"list", "receipt", "recipe", "undo", "stock"}
+
+
 @stock_bp.route("/bulk", methods=["POST"])
 def bulk():
     """Mark several ingredients in or out of stock at once — the sheet's
-    confirm, and its Undo. JSON {ids: [...], in_stock: bool}. Staples and
-    retired ingredients are ignored. Returns the ids that changed."""
+    confirm, and its Undo. JSON {ids: [...], in_stock: bool, source?,
+    staples_bought?: [...]}. Retired ingredients are ignored. Returns the ids
+    that changed.
+
+    Staples in `ids` (0.43.0, "Used anything up?") never change stock: out
+    marks them used up for "Worth picking up", in (its Undo) clears that.
+    `staples_bought` are staples a receipt or pasted list matched; any
+    used-up flag on them clears, and they aren't returned (nothing to undo)."""
     data = request.get_json(silent=True) or {}
     try:
         ids = [int(i) for i in data.get("ids") or []]
+        bought = [int(i) for i in data.get("staples_bought") or []]
     except (TypeError, ValueError):
         return jsonify(ok=False, message="Bad ingredient list."), 400
-    changed = set_stock(ids, bool(data.get("in_stock")))
-    return jsonify(ok=True, changed=changed)
+    in_stock = bool(data.get("in_stock"))
+    source = data.get("source") if data.get("source") in _SOURCES else None
+    staples = history.set_staples_used(ids, not in_stock, source)
+    history.set_staples_used(bought, False, source)
+    changed = set_stock(ids, in_stock, source)   # commits
+    return jsonify(ok=True, changed=changed + staples)
+
+
+# --- Worth picking up (0.43.0) --------------------------------------------------
+@stock_bp.route("/shopping")
+def shopping():
+    """What you're out of that you'd probably want on your shopping list.
+    A nudge for your own list, not a list in the app."""
+    items = history.suggestions()
+    return render_template("stock/shopping.html", groups=history.grouped(items),
+                           count=len(items))
+
+
+def _shopping_target(ingredient_id):
+    ing = db.session.get(Ingredient, ingredient_id)
+    if ing is None or not ing.is_active:
+        abort(404)
+    return ing
+
+
+@stock_bp.route("/shopping/<int:ingredient_id>/got", methods=["POST"])
+def shopping_got(ingredient_id):
+    """Got it: back in stock, or a staple's used-up flag cleared."""
+    ing = _shopping_target(ingredient_id)
+    if ing.is_staple:
+        history.set_staples_used([ing.id], False, "shopping")
+        db.session.commit()
+    else:
+        set_stock([ing.id], True, "shopping")
+    return jsonify(ok=True, undo_url=url_for("stock.shopping_undo", ingredient_id=ing.id, action="got"))
+
+
+@stock_bp.route("/shopping/<int:ingredient_id>/dismiss", methods=["POST"])
+def shopping_dismiss(ingredient_id):
+    """Not this time: hidden until it next runs out."""
+    ing = _shopping_target(ingredient_id)
+    history.dismiss(ing.id)
+    db.session.commit()
+    return jsonify(ok=True, undo_url=url_for("stock.shopping_undo", ingredient_id=ing.id, action="dismiss"))
+
+
+@stock_bp.route("/shopping/<int:ingredient_id>/undo/<action>", methods=["POST"])
+def shopping_undo(ingredient_id, action):
+    ing = _shopping_target(ingredient_id)
+    if action == "got":
+        if ing.is_staple:
+            history.set_staples_used([ing.id], True, "undo")
+            db.session.commit()
+        else:
+            set_stock([ing.id], False, "undo")
+    elif action == "dismiss":
+        history.undismiss(ing.id)
+        db.session.commit()
+    else:
+        abort(404)
+    return jsonify(ok=True)
