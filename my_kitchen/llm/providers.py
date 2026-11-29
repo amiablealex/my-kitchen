@@ -373,10 +373,10 @@ def _mock_payload(brief):
                   + (f" Today's angle: {seed}." if seed else "")),
         "servings": servings,
         "ingredients": [
-            {"item": hero, "amount": servings, "unit": "portions", "to_buy": False},
-            {"item": second, "amount": 1, "unit": "", "to_buy": False},
-            {"item": "olive oil", "amount": 2, "unit": "tbsp", "to_buy": False},
-            {"item": "lemon", "amount": 1, "unit": "", "to_buy": True},
+            {"item": hero, "amount": servings, "unit": "portions", "optional": False},
+            {"item": second, "amount": 1, "unit": "", "optional": False},
+            {"item": "olive oil", "amount": 2, "unit": "tbsp", "optional": False},
+            {"item": "lemon", "amount": 1, "unit": "", "optional": True},
         ],
         "prep": [
             {"title": "Heat oven", "text": "Preheat the oven to 200C (180C fan).", "timer_minutes": None},
@@ -384,7 +384,7 @@ def _mock_payload(brief):
         ],
         "cook": [
             {"title": "Roast", "text": f"Toss {hero} and {second} with the oil, season well, and roast until golden and tender at the edges.", "timer_minutes": 30},
-            {"title": "Finish", "text": "Squeeze over the lemon and serve straight from the tray.", "timer_minutes": None},
+            {"title": "Finish", "text": "Squeeze over the lemon, if you have it, and serve straight from the tray.", "timer_minutes": None},
         ],
         "tips": [
             {"title": "Don't waste the pan juices", "text": "Spoon the oily, savoury juices from the tray back over everything before serving."},
@@ -398,10 +398,10 @@ def _mock_payload(brief):
                   f"sears rather than steams."),
         "servings": servings,
         "ingredients": [
-            {"item": hero, "amount": servings, "unit": "portions", "to_buy": False},
-            {"item": "soy sauce", "amount": 2, "unit": "tbsp", "to_buy": False},
-            {"item": "garlic", "amount": 2, "unit": "cloves", "to_buy": False},
-            {"item": "spring onions", "amount": 1, "unit": "bunch", "to_buy": True},
+            {"item": hero, "amount": servings, "unit": "portions", "optional": False},
+            {"item": "soy sauce", "amount": 2, "unit": "tbsp", "optional": False},
+            {"item": "garlic", "amount": 2, "unit": "cloves", "optional": False},
+            {"item": "spring onions", "amount": 1, "unit": "bunch", "optional": True},
         ],
         "prep": [
             {"title": "Prep", "text": f"Slice the {hero} thinly and mince the garlic — have everything ready by the hob, as stir-frying moves fast.", "timer_minutes": None},
@@ -409,7 +409,7 @@ def _mock_payload(brief):
         "cook": [
             {"title": "Fry", "text": "Get a wok very hot, add a little oil, then fry the garlic for a few seconds until fragrant but not browned.", "timer_minutes": None},
             {"title": "Combine", "text": f"Add the {hero}, splash in the soy, and toss over high heat until just cooked and glossy.", "timer_minutes": 6},
-            {"title": "Serve", "text": "Scatter over the spring onions and serve at once.", "timer_minutes": None},
+            {"title": "Serve", "text": "Scatter over the spring onions, if you have them, and serve at once.", "timer_minutes": None},
         ],
         "tips": [],  # exercises the "no tips" display path
     }

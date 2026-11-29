@@ -6,8 +6,9 @@ reports:
 
 - the overall catalogue match rate, broken out into two populations —
   REQUIRED (``to_buy=False``, the headline metric) and EXTRAS (``to_buy=True``,
-  not-in-stock suggestions, informational). ``to_buy`` means not-in-stock, not
-  off-catalogue, so extras are resolved exactly like required items and many
+  optional lines, informational). ``to_buy`` means optional (0.43.1: the dish can
+  be made without it, in stock or not), not off-catalogue, so extras are
+  resolved exactly like required items and many
   still link; they're reported separately so they don't skew the headline.
 - the per-method breakdown (exact / alias / fuzzy / unmatched), recovered by
   re-resolving each ``raw_text`` against the LIVE catalogue, since the method is
@@ -97,7 +98,7 @@ def run_resolve_report(echo=print):
 
     m, t, p = rate(extras)
     echo("")
-    echo("EXTRAS (to_buy=True, not-in-stock suggestions) — informational")
+    echo("EXTRAS (to_buy=True, optional lines) — informational")
     echo(f"  match rate : {m}/{t} = {p:.1f}%" if t else "  (none yet)")
 
     m, t, p = rate(rows)

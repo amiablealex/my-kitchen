@@ -49,15 +49,28 @@ def _recipe_text_blob(recipe):
     return " ".join(parts).lower()
 
 
-def _count_to_buy(recipe):
-    return sum(1 for ing in recipe.get("ingredients", []) if ing.get("to_buy"))
+def _optional_items(recipe):
+    """Item names of a normalised recipe's optional lines (stored as to_buy)."""
+    return [str(ing.get("item", "")) for ing in recipe.get("ingredients", []) if ing.get("to_buy")]
 
 
-def _run_checks(parsed, normalized, finish_reason, assertions, expected=2):
+def _kitchen_names(brief):
+    """Lowercased must-use, available and staple names — what's in the kitchen."""
+    names = [i["name"] for i in (brief.get("must_use") or []) + (brief.get("available") or [])]
+    return [n.lower() for n in names + list(brief.get("staples") or [])]
+
+
+def _outside_kitchen(item, kitchen):
+    """Crude: an item matching no kitchen name either way round is from outside."""
+    low = item.lower()
+    return not any(k in low or low in k for k in kitchen)
+
+
+def _run_checks(parsed, normalized, finish_reason, assertions, expected=2, brief=None):
     """Return [(label, passed, detail), ...]. Labels ending '(info)' don't count
     toward the brief's overall pass."""
     checks = []
-    max_to_buy = assertions.get("max_to_buy", 2)
+    max_optional = assertions.get("max_optional", 3)
     required = [k.lower() for k in assertions.get("required", [])]
     forbidden = [k.lower() for k in assertions.get("forbidden", [])]
 
@@ -80,9 +93,26 @@ def _run_checks(parsed, normalized, finish_reason, assertions, expected=2):
                 for kw in forbidden for i, blob in enumerate(blobs) if kw in blob]
         checks.append(("no allergen present", not hits, "; ".join(hits) or "ok"))
 
-    over = [f"recipe {i + 1} has {_count_to_buy(r)}"
-            for i, r in enumerate(normalized) if _count_to_buy(r) > max_to_buy]
-    checks.append((f"<= {max_to_buy} to_buy per recipe", not over, "; ".join(over) or "ok"))
+    # 0.43.1: optional means "can be made without", in stock or not.
+    optionals = [_optional_items(r) for r in normalized]
+    over = [f"recipe {i + 1} has {len(o)}"
+            for i, o in enumerate(optionals) if len(o) > max_optional]
+    checks.append((f"<= {max_optional} optional per recipe", not over, "; ".join(over) or "ok"))
+
+    if required:
+        demoted = [f"'{item}' optional in recipe {i + 1}"
+                   for i, o in enumerate(optionals) for item in o
+                   if any(kw in item.lower() for kw in required)]
+        checks.append(("must-use never optional", not demoted, "; ".join(demoted) or "ok"))
+
+    # Over-tagging is the risk to eyeball: list every optional line, marking
+    # the ones from outside the kitchen (the prompt allows at most two).
+    kitchen = _kitchen_names(brief or {})
+    listed = []
+    for i, o in enumerate(optionals):
+        marked = [f"{item} (outside)" if _outside_kitchen(item, kitchen) else item for item in o]
+        listed.append(f"recipe {i + 1}: {', '.join(marked) or 'none'}")
+    checks.append(("optional lines (info)", True, "; ".join(listed)))
 
     if expected == 2:
         titles = [r.get("title", "").strip().lower() for r in normalized]
@@ -168,7 +198,8 @@ def run_eval(config, provider_name=None, temperature=None, only=None, echo=print
 
         emit("[PASS] valid JSON to schema")
         brief_pass = True
-        for label, passed, detail in _run_checks(parsed, normalized, finish_reason, b.get("assert", {}), expected):
+        for label, passed, detail in _run_checks(parsed, normalized, finish_reason, b.get("assert", {}), expected,
+                                           brief=b["brief"]):
             if label.endswith("(info)"):
                 emit(f"[info] {label}: {detail}")
                 continue

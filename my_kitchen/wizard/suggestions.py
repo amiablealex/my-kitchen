@@ -18,7 +18,8 @@ A saved Recipe R is suggested iff ALL hold:
   * COOKABLE — every REQUIRED line (to_buy=False) is satisfiable from stock: an
     unlinked required line excludes R (can't confirm); a staple is assumed
     available; otherwise the linked ingredient must be in_stock AND is_active
-    (retired -> excluded). to_buy lines are ignored (optional extras).
+    (retired -> excluded). to_buy lines are ignored: since 0.43.1 to_buy means
+    optional (the dish can be made without it), in stock at generation or not.
   * MUST-USE — every wizard must-use ingredient id appears among R's linked
     ingredient ids.
   * LIVE — not archived (Phase 24).

@@ -260,9 +260,11 @@ def recipe_to_contract(recipe):
     shows the model as the current recipe."""
     if recipe.ingredients:
         ingredients = [{"item": ri.raw_text, "amount": ri.amount or "", "unit": ri.unit or "",
-                        "to_buy": bool(ri.to_buy)} for ri in recipe.ingredients]
+                        "optional": bool(ri.to_buy)} for ri in recipe.ingredients]
     else:
-        ingredients = list(recipe.ingredients_json or [])
+        ingredients = [{"item": i.get("item", ""), "amount": i.get("amount", ""),
+                        "unit": i.get("unit", ""), "optional": bool(i.get("to_buy"))}
+                       for i in (recipe.ingredients_json or [])]
     return {
         "title": recipe.title, "blurb": recipe.blurb, "intro": recipe.intro,
         "servings": recipe.servings, "ingredients": ingredients,
@@ -462,7 +464,20 @@ def _run_generation_job(app, generation_id, user_prompt, brief, mode="generate")
             index = build_index(load_catalogue(), ALIASES)
 
             source = gen.source_recipe if refine else None
+            # 0.43.1: a must-use selection is never optional, whatever the model
+            # says — otherwise a recipe built around it could be suggested when
+            # it isn't in stock. Checked against the resolved link, before the
+            # recipe is written, so ingredients_json and the rows agree.
+            must_use_ids = set(gen.selected_ingredient_ids or [])
             for r in normalized:
+                resolved = []
+                for ing in r["ingredients"]:
+                    result, alt = resolve_line(ing.get("item", ""), index)   # alt: "X or Y" (0.38.0)
+                    if ing.get("to_buy") and must_use_ids and (
+                            result.ingredient_id in must_use_ids
+                            or alt.ingredient_id in must_use_ids):
+                        ing["to_buy"] = False
+                    resolved.append((ing, result, alt))
                 recipe = Recipe(
                     generation_id=gen.id,
                     title=r["title"],
@@ -495,19 +510,18 @@ def _run_generation_job(app, generation_id, user_prompt, brief, mode="generate")
                     # noted) recipe says where the original came from.
                     recipe.source_url = source.source_url
                     recipe.source_note = source.source_note
-                # Resolve each free-text ingredient to a catalogue id and write a
-                # structured recipe_ingredients row. Resolve the `item` STRING only;
-                # amount/unit/to_buy/position are preserved verbatim. to_buy items
-                # are resolved too — to_buy means not-in-stock, not off-catalogue, so
-                # many still link. Unmatched -> ingredient_id None (degrades
-                # gracefully). Appended via the relationship so the rows land in the
-                # SAME atomic commit as the recipe + status="done" below — a poll on
+                # Each free-text ingredient was resolved to a catalogue id above;
+                # write a structured recipe_ingredients row. Resolve the `item`
+                # STRING only; amount/unit/to_buy/position are preserved verbatim.
+                # Optional (to_buy) items are resolved too — optional means the
+                # dish can be made without it, not off-catalogue, so most still
+                # link. Unmatched -> ingredient_id None (degrades gracefully).
+                # Appended via the relationship so the rows land in the SAME
+                # atomic commit as the recipe + status="done" below — a poll on
                 # the other gunicorn worker never sees a half-linked recipe.
-                for position, ing in enumerate(r["ingredients"]):
-                    item = ing.get("item", "")
-                    result, alt = resolve_line(item, index)   # alt: "X or Y" (0.38.0)
+                for position, (ing, result, alt) in enumerate(resolved):
                     recipe.ingredients.append(RecipeIngredient(
-                        raw_text=item,
+                        raw_text=ing.get("item", ""),
                         amount=_text_or_none(ing.get("amount")),
                         unit=_text_or_none(ing.get("unit")),
                         to_buy=bool(ing.get("to_buy", False)),

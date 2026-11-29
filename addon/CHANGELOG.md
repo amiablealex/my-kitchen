@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.43.1
+- **Saved AI recipes come back more often.** The AI now marks garnishes and
+  finishing touches (a scatter of parsley, a wedge of lemon) as optional
+  extras even when you have them in. Before, anything in stock at the time
+  was treated as essential, so a recipe made on a well-stocked day often
+  stopped being suggested once one garnish ran out. Steps that use an
+  optional extra are worded to work without it.
+- An ingredient you picked to use up is never marked optional.
+- Only recipes made from this version on benefit; saved ones are unchanged.
+  "Optional extra" on hand-made recipes already worked this way.
+
 ## 0.43.0
 - **Worth picking up.** A new page, linked from Stock by one quiet line
   ("4 things worth picking up") when there's something on it. It lists what

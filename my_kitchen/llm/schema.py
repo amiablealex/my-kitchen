@@ -54,11 +54,16 @@ def _normalize_ingredient(ing):
     item = str(ing.get("item", "")).strip()
     if not item:
         raise ValueError("ingredient missing item")
+    # 0.43.1: the model sends "optional" (the dish can be made without this
+    # line, whether or not it's in stock). Stored under the existing "to_buy"
+    # key / column, which every reader already treats as "optional". A
+    # response still sending "to_buy" is read the same way.
+    optional = ing.get("optional", ing.get("to_buy", False))
     return {
         "item": item,
         "amount": ing.get("amount", ""),
         "unit": str(ing.get("unit", "")).strip(),
-        "to_buy": bool(ing.get("to_buy", False)),
+        "to_buy": bool(optional),
     }
 
 

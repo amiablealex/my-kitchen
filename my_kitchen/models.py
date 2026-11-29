@@ -341,7 +341,8 @@ class Recipe(db.Model):
     # intro: energetic context paragraph (the why / culinary framing). Phase 4b.
     intro = db.Column(db.Text, nullable=True)
     servings = db.Column(db.Integer, nullable=True)
-    # ingredients_json: [{item, amount, unit, to_buy}]. Stays the DISPLAY source
+    # ingredients_json: [{item, amount, unit, to_buy}] (to_buy = optional, see
+    # RecipeIngredient.to_buy). Stays the DISPLAY source
     # in 3b — the new recipe_ingredients rows are the structured/queryable mirror,
     # not yet shown on the recipe page (that's the user-created-recipes phase).
     ingredients_json = db.Column(db.JSON, nullable=True)
@@ -514,6 +515,11 @@ class RecipeIngredient(db.Model):
     raw_text = db.Column(db.String, nullable=False)
     amount = db.Column(db.String, nullable=True)
     unit = db.Column(db.String, nullable=True)
+    # "Optional": the dish can be made without this line. Despite the name it
+    # does NOT mean "not in stock" (0.43.1): the AI marks a garnish optional
+    # whether or not it's in, and the recipe form's "optional extra" box sets
+    # it for hand-made recipes. Suggestions, the stock marks and the unlinked
+    # note all skip optional lines. Name kept to avoid a column rename.
     to_buy = db.Column(db.Boolean, default=False, nullable=False)
     position = db.Column(db.Integer, nullable=False)
 

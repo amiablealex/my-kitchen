@@ -23,7 +23,8 @@ RULES = """Rules:
   3. DISLIKES are foods these people don't like. Leave anything on that list out of BOTH recipes entirely — not as an ingredient, not as an optional extra, not in a serving suggestion or tip, and not as the dish a recipe is a version of. Don't offer it as a substitute or alternative either. This is taste, not safety, so an explicit MUST-USE selection is the one thing that overrides it.
   4. PREFERENCES are how these people eat generally (vegetarian, gluten-free, nothing too spicy). Honour them across the WHOLE recipe — every tier plus optional extras — wherever you sensibly can, but never drop a must-use item to honour one.
 
-- Optional extras ("to_buy": true): you may suggest at most two items not currently in MUST-USE/AVAILABLE/STAPLES. These must be genuinely optional — a garnish, a finishing touch, a small flavour lift — NEVER the ingredient the dish is built or named around. The recipe MUST be fully cookable and satisfying using ONLY MUST-USE, AVAILABLE and STAPLES. An optional extra must respect the ALLERGIES and DISLIKES lists as strictly as any other ingredient — never suggest one that appears on either. mark each optional extra "to_buy": true. Everything else is "to_buy": false.
+- Optional lines ("optional": true): mark an ingredient optional only when the dish is still recognisably the same dish, and still good, without it — a garnish, a finishing herb, a scatter of seeds, a wedge of lemon to serve. Judge this by the ingredient's role in the dish, NOT by whether it's in stock: the recipe is saved and may be cooked again weeks later, when that item has run out. NEVER mark optional a MUST-USE item, the ingredient the dish is built or named around, an aromatic base (onion, garlic, ginger), the body of a sauce, or anything the method can't do without. At most three optional lines per recipe; when in doubt, it isn't optional. Where a step uses an optional ingredient, word it so the step still makes sense without it ("scatter over the parsley, if you have it"). Every other line is "optional": false.
+- Extras from outside the kitchen: you may suggest at most two items not currently in MUST-USE/AVAILABLE/STAPLES. Each must pass the optional test above and be marked "optional": true. The recipe MUST be fully cookable and satisfying using ONLY MUST-USE, AVAILABLE and STAPLES. An extra must respect the ALLERGIES and DISLIKES lists as strictly as any other ingredient — never suggest one that appears on either.
 - Respect the requested time band and serving count.
 - Return TWO genuinely distinct recipes that differ in technique or flavour direction, not minor variants. The first may follow an optional creative angle if one is supplied; the second is given no angle and must be designed freely as a real alternative, not a variation of the first.
 - Respond with VALID JSON ONLY, matching the schema exactly. No markdown, no commentary, no code fences."""
@@ -55,7 +56,7 @@ SCHEMA = """Output schema:
       "blurb": "one short sentence",
       "intro": "an energetic paragraph: the why, culinary framing, what makes it good",
       "servings": <int>,
-      "ingredients": [ { "item": "string", "amount": <number or string>, "unit": "string", "to_buy": <bool> } ],
+      "ingredients": [ { "item": "string", "amount": <number or string>, "unit": "string", "optional": <bool> } ],
       "prep": [ { "title": "string", "text": "string", "timer_minutes": <int or null> } ],
       "cook": [ { "title": "string", "text": "string", "timer_minutes": <int or null> } ],
       "tips": [ { "title": "string", "text": "string" } ]
@@ -290,8 +291,9 @@ def build_user_prompt(brief):
 REFINE_ADDENDUM = """REFINEMENT MODE — this overrides the two-recipe rule and the two-recipe schema above:
 - You are revising ONE existing recipe, not designing new ones. Return exactly one recipe in the "recipes" array.
 - There is no MUST-USE tier here. The current recipe's ingredients are the starting point; AVAILABLE and STAPLES are there for substitutions and additions.
-- Ingredients already in the current recipe stay allowed even when they aren't in stock now: keep them, with their "to_buy" as it is, unless the change request asks to drop or replace them, or to work with what's in stock. The rule that a recipe must be cookable from AVAILABLE and STAPLES alone applies to what you ADD, not to what was already there.
-- Anything new comes from AVAILABLE or STAPLES, plus at most two optional extras (same rules as above). One exception: an ingredient the change request names outright may be used even if it isn't in stock, and may be central to the revised dish. It's then a real ingredient, not an optional extra: set its "to_buy" to false.
+- Ingredients already in the current recipe stay allowed even when they aren't in stock now: keep them, with their "optional" as it is, unless the change request asks to drop or replace them, or to work with what's in stock. The rule that a recipe must be cookable from AVAILABLE and STAPLES alone applies to what you ADD, not to what was already there.
+- Anything new comes from AVAILABLE or STAPLES, plus at most two optional extras (same rules as above). One exception: an ingredient the change request names outright may be used even if it isn't in stock, and may be central to the revised dish. It's then a real ingredient, not an optional extra: set its "optional" to false.
+- Lines you add are marked optional by the same test as above: by their role in the dish, whether or not they're in stock.
 - Make the change the cook asked for and keep what they didn't ask to change. Where a change ripples (a swapped ingredient, a new method, a new serving count), carry it through the ingredients, every step, timings, the intro and the tips so the recipe stays coherent.
 - The voice and writing standard above still applies in full: a fresh intro that reflects the revised dish, example-grade steps, tips where they're worth it.
 - Allergies stay absolute. Dislikes still apply unless the change request names that food outright."""
@@ -312,8 +314,9 @@ def build_refine_prompt(brief, current_recipe, instruction, stick_to_stock=True,
     current recipe's ingredients that aren't in stock now (`missing`, from the
     ingredient links), so "make it work with what I've got" knows what to
     replace. Unticked, the in-stock list is left out on purpose and the model
-    is told it has free rein, with no optional extras: the recipe page's stock
-    marks already show what's missing.
+    is told it has free rein, with no limit on extras (0.43.1: lines are still
+    marked optional by their role): the recipe page's stock marks already show
+    what's missing.
 
     0.42.0: `household_recipe` is set when the recipe being revised was written
     or imported by the household rather than generated. Its allergies and
@@ -347,7 +350,8 @@ def build_refine_prompt(brief, current_recipe, instruction, stick_to_stock=True,
                      "whatever suits the change, whether they have it or not. There's "
                      "deliberately no list of what's in stock here. This overrides the rule "
                      "that the recipe must be cookable from AVAILABLE and STAPLES alone, and "
-                     "the optional-extras rule: set every \"to_buy\" to false.")
+                     "the two-extras limit. Still mark a line \"optional\" only when it "
+                     "passes the optional test: by its role in the dish.")
         _staples_equipment_lines(brief, lines)
     _dietary_lines(brief, lines)
     if household_recipe:
